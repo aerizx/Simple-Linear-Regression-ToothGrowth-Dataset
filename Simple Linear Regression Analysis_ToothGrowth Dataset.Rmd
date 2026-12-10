@@ -1,0 +1,303 @@
+---
+title: 'BIO2105: Biostatistics — Final Exam'
+author: 'Student Name: Anjelica Eriz R. Romero | Section: 4'
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+  word_document:
+    toc: true
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    highlight: tango
+subtitle: Simple Linear Regression Analysis — ToothGrowth Dataset (VC Group) (20 Points)
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.width = 7,
+  fig.height = 5
+)
+```
+
+## Final Exam Submission Instructions
+
+This R Markdown report (`BIO2105_Regression_Analysis.Rmd`) presents the complete simple linear regression analysis using the built-in `ToothGrowth` dataset in base R (`datasets` package)—no external packages or CSV downloads are required.
+
+1.  **Complete the Analysis:** Run each code chunk step by step in RStudio to reproduce all statistical outputs, diagnostic tests, and visualizations.
+2.  **Knit the Report:** Click **Knit > Knit to PDF** in RStudio to render this file into `BIO2105_Regression_Analysis.pdf`. Verify that all tables, equations, and plots display properly without errors.
+3.  **Submit on Canvas:** Upload **both** the original `.Rmd` source file and the knitted `.pdf` document to the Canvas submission portal before the deadline. *(Note: Screenshots of R outputs alone will not be accepted.)*
+
+------------------------------------------------------------------------
+
+# Simple Linear Regression Analysis: ToothGrowth Dataset (`VC` Group) — 20 Points
+
+The built-in `ToothGrowth` dataset in base R (`datasets` package) examines the effect of vitamin C on tooth growth in $60$ guinea pigs receiving one of three dosage levels ($0.5$, $1.0$, or $2.0\text{ mg/day}$) via two delivery methods: orange juice (`OJ`) or ascorbic acid (`VC`). For this assessment, we subset the data to examine only the $n = 30$ observations in the **ascorbic acid (`VC`)** supplement group and evaluate whether vitamin C dosage (`dose`, $X$) significantly predicts tooth-growth length measurement (`len`, $Y$) at a significance level of $\alpha = 0.05$. *(Note: Per the R dataset documentation, `len` is recorded on an unspecified numeric measurement scale; therefore, no unsupported unit is assigned.)*
+
+- **Research Question:** Does vitamin C dosage (`dose`) significantly predict tooth-growth measurement (`len`) among guinea pigs receiving ascorbic acid (`VC`)?
+- **Null Hypothesis ($H_0$):** $\beta_1 = 0$ (Vitamin C dosage does not have a significant linear relationship with tooth-growth measurement.)
+- **Alternative Hypothesis ($H_1$):** $\beta_1 \neq 0$ (Vitamin C dosage has a significant linear relationship with tooth-growth measurement.)
+
+### Section 3.1: Data Preparation & Descriptive Analysis
+
+- **Goal:** Load the `ToothGrowth` dataset, inspect its structure and dimensions, obtain the frequency distribution of supplement types, subset only the `VC` group ($n = 30$ with $10$ observations per dosage level), compute descriptive statistics, identify $X$ and $Y$, and construct a scatterplot with the fitted OLS regression line.
+
+```{r section3-1}
+# Load built-in dataset
+data(ToothGrowth)
+
+# Inspect dimensions, structure, and first few rows of original dataset
+dim(ToothGrowth)
+str(ToothGrowth)
+head(ToothGrowth)
+
+# Frequency distribution of supplement types (OJ vs. VC)
+table(ToothGrowth$supp)
+
+# Extract only observations belonging to the VC (ascorbic acid) supplement group
+vc_data <- subset(ToothGrowth, supp == "VC")
+
+# Confirm resulting dataset contains 30 observations and 10 per dosage level
+nrow(vc_data)
+table(vc_data$dose)
+
+# Summary and detailed descriptive statistics for dose and len (VC group, n = 30)
+summary(vc_data[, c("dose", "len")])
+
+desc_stats <- data.frame(
+  Variable = c("Vitamin C Dosage (mg/day)", "Tooth-Growth Measurement (len)"),
+  N        = rep(nrow(vc_data), 2),
+  Mean     = round(sapply(vc_data[, c("dose", "len")], mean), 2),
+  SD       = round(sapply(vc_data[, c("dose", "len")], sd), 2),
+  Median   = round(sapply(vc_data[, c("dose", "len")], median), 2),
+  IQR      = round(sapply(vc_data[, c("dose", "len")], IQR), 2),
+  Min      = round(sapply(vc_data[, c("dose", "len")], min), 2),
+  Max      = round(sapply(vc_data[, c("dose", "len")], max), 2)
+)
+print(desc_stats, row.names = FALSE)
+
+# Fit preliminary simple linear regression model for plotting
+vc_model <- lm(len ~ dose, data = vc_data)
+
+# Create scatterplot with OLS regression line
+plot(vc_data$dose, vc_data$len,
+     xlab = "Vitamin C Dosage (mg/day)",
+     ylab = "Tooth-Growth Measurement (len)",
+     main = "Guinea Pig Tooth Growth vs. Ascorbic Acid (VC) Dosage (n = 30)",
+     pch = 19, col = "steelblue", cex = 1.2,
+     xlim = c(0.4, 2.1), ylim = c(0, 36))
+
+grid(col = "gray80")
+abline(vc_model, col = "darkorange", lwd = 2)
+
+legend("topleft",
+       legend = c("Observed Guinea Pigs (VC, n = 30)", "OLS Regression Line"),
+       pch = c(19, NA),
+       lty = c(NA, 1),
+       col = c("steelblue", "darkorange"),
+       lwd = c(NA, 2))
+```
+
+> **Interpretation (Section 3.1):**
+>
+> - **Dataset Structure & Verification:** The original `ToothGrowth` dataset contains $60$ observations and $3$ variables (`len` [numeric], `supp` [factor with levels `OJ` and `VC`], and `dose` [numeric]), evenly split into $30$ `OJ` and $30$ `VC` observations. Subsetting for `supp == "VC"` yields exactly **$n = 30$ observations**, with **$10$ observations at each of the three dosage levels** ($0.5$, $1.0$, and $2.0\text{ mg/day}$).
+> - **Variable Roles & Descriptive Statistics:** The independent/predictor variable ($X$) is vitamin C dosage (`dose`, in $\text{mg/day}$, controlled experimentally at $0.50$, $1.00$, and $2.00\text{ mg/day}$ with $\text{Mean} = 1.17\text{ mg/day}$, $\text{SD} = 0.63\text{ mg/day}$, $\text{Median} = 1.00\text{ mg/day}$, and $\text{IQR} = 1.50\text{ mg/day}$), and the dependent/response variable ($Y$) is tooth-growth measurement (`len`, ranging from $4.20$ to $33.90$ with $\text{Mean} = 16.96$, $\text{SD} = 8.27$, $\text{Median} = 16.50$, and $\text{IQR} = 11.90$).
+> - **Scatterplot Pattern:** The scatterplot shows a **strong, positive, and approximately linear** relationship between vitamin C dosage and tooth-growth measurement. As dosage increases from $0.5$ to $2.0\text{ mg/day}$, tooth-growth measurements increase substantially along the upward-sloping OLS regression line.
+
+------------------------------------------------------------------------
+
+### Section 3.2: Simple Linear Regression Model
+
+- **Goal:** Construct the simple linear regression model $Y_i = \beta_0 + \beta_1 X_i + \epsilon_i$ using `lm()` (where $Y_i$ is tooth-growth measurement `len`, $X_i$ is vitamin C `dose`, $\beta_0$ is the population intercept, $\beta_1$ is the population regression slope, and $\epsilon_i$ is the random error term), present the estimated regression equation $\hat{Y} = b_0 + b_1 X$, verify mathematical properties ($b_1 = r \cdot s_y/s_x$, centroid passage, and $R^2 = r^2$), and interpret the parameters and $R^2$.
+
+```{r section3-2}
+# Fit simple linear regression model
+vc_model <- lm(len ~ dose, data = vc_data)
+
+# Extract model coefficients
+coeffs <- coef(vc_model)
+b0 <- coeffs[1]
+b1 <- coeffs[2]
+print(coeffs)
+
+# Verify slope relationship with Pearson's r: b1 = r * (s_y / s_x)
+n <- nrow(vc_data)
+x_bar <- mean(vc_data$dose)
+y_bar <- mean(vc_data$len)
+s_x <- sd(vc_data$dose)
+s_y <- sd(vc_data$len)
+r_val <- cor(vc_data$dose, vc_data$len)
+
+b1_from_r <- r_val * (s_y / s_x)
+print(paste("Pearson correlation r  :", round(r_val, 6)))
+print(paste("Slope from lm()        :", round(b1, 6)))
+print(paste("Slope from r*(s_y/s_x) :", round(b1_from_r, 6)))
+
+# Verify regression line passes through centroid (x_bar, y_bar)
+y_hat_at_xbar <- b0 + b1 * x_bar
+print(paste("Sample mean y_bar      :", round(y_bar, 6)))
+print(paste("Predicted y at x_bar   :", round(y_hat_at_xbar, 6)))
+
+# Coefficient of determination (R^2)
+r_squared <- summary(vc_model)$r.squared
+print(paste("R-squared from summary():", round(r_squared, 6)))
+print(paste("r^2 from correlation   :", round(r_val^2, 6)))
+```
+
+> **Interpretation (Section 3.2):**
+>
+> - **Estimated Regression Equation:**
+>   $$\widehat{\text{len}} = 3.2950 + 11.7157 \times \text{dose}$$
+> - **Slope ($b_1 = 11.7157$) & Direction/Magnitude:** The positive slope indicates a strong positive linear relationship ($r = 0.8990$): for every additional **$1.0\text{ mg/day}$** increase in ascorbic acid (`VC`) dosage, expected tooth-growth measurement increases by **$11.7157$ units** on average.
+> - **Intercept ($b_0 = 3.2950$) Interpretation:** The intercept $b_0 = 3.2950$ represents the predicted baseline tooth-growth measurement when vitamin C dosage is $0\text{ mg/day}$ (no ascorbic acid supplementation). While mathematically plausible as a baseline value, it represents an extrapolation outside the tested dosage range ($0.5$ to $2.0\text{ mg/day}$) and should be interpreted with caution.
+> - **Coefficient of Determination ($R^2 = 0.8082$ or $80.82\%$):** Both `summary(vc_model)$r.squared` and $r^2$ yield **$0.8082$** (`0.808151`, $\text{Adjusted } R^2 = 0.8013$), confirming that $R^2 = r^2$ in simple linear regression. This means that **$80.82\%$** of the total variability in tooth-growth measurement among guinea pigs receiving ascorbic acid is explained by its linear relationship with vitamin C dosage, while the remaining $19.18\%$ is attributable to individual biological variation and random error.
+
+------------------------------------------------------------------------
+
+### Section 3.3: Statistical Significance & Inferential Analysis
+
+- **Goal:** Perform the $t$-test for the regression slope, present the overall ANOVA $F$-test and sum-of-squares decomposition, compare $p$-values with $\alpha = 0.05$, and obtain and interpret the 95% confidence interval for $\beta_1$.
+
+```{r section3-3}
+# Full regression summary (slope t-test and overall F-test)
+summary(vc_model)
+
+# ANOVA table and manual sum of squares verification
+anova(vc_model)
+
+y_obs <- vc_data$len
+y_hat <- fitted(vc_model)
+res   <- residuals(vc_model)
+
+ss_total <- sum((y_obs - y_bar)^2)
+ss_reg   <- sum((y_hat - y_bar)^2)
+ss_error <- sum(res^2)
+
+print(paste("SS_Total             :", round(ss_total, 4)))
+print(paste("SS_Reg               :", round(ss_reg, 4)))
+print(paste("SS_Error             :", round(ss_error, 4)))
+print(paste("SS_Reg + SS_Error    :", round(ss_reg + ss_error, 4)))
+
+# 95% Confidence Interval for model parameters
+confint(vc_model, level = 0.95)
+```
+
+> **Interpretation (Section 3.3):**
+>
+> - **Slope $t$-Test & Overall Model $F$-Test:** From `summary(vc_model)`, testing $H_0: \beta_1 = 0$ against $H_1: \beta_1 \neq 0$ yields **$t = 10.86$** (`10.860`) with **$\text{df} = 28$** degrees of freedom and **$p = 1.51 \times 10^{-11}$**. From `anova(vc_model)`, $SS_{\text{Reg}} = 1601.34$, $SS_{\text{Error}} = 380.15$, and $SS_{\text{Total}} = 1981.49$, yielding an overall model **$F(1, 28) = 117.95$** (confirming $F = t^2 = 10.860^2 = 117.95$) with **$p = 1.509 \times 10^{-11}$**.
+> - **95% Confidence Interval for $\beta_1$:** The 95% confidence interval for the population regression slope $\beta_1$ is **$[9.5060, 13.9255]$** units per $\text{mg/day}$. We are 95% confident that the true mean increase in tooth-growth measurement for every $1.0\text{ mg/day}$ increase in ascorbic acid dosage lies between $9.5060$ and $13.9255$. Because this interval lies entirely above zero and excludes $0$, it supports the statistical significance of `dose`.
+> - **Statistical Decision:** Since $p = 1.51 \times 10^{-11} < 0.05$ ($\alpha = 0.05$), we **reject the null hypothesis ($H_0$)** and conclude that vitamin C dosage (`dose`) has a statistically significant linear relationship with tooth-growth measurement (`len`) among guinea pigs receiving ascorbic acid.
+
+------------------------------------------------------------------------
+
+### Section 3.4: Testing the Assumptions of Simple Linear Regression
+
+- **Goal:** Evaluate (A) Linearity, (B) Independence of Errors, (C) Normality of Residuals, (D) Homoscedasticity, and (E) Outliers and Influential Observations using diagnostic plots and formal statistical tests.
+
+```{r section3-4-panel, fig.height=6}
+# 2x2 standard R diagnostic panel
+par(mfrow = c(2, 2))
+plot(vc_model)
+par(mfrow = c(1, 1))
+
+# Dedicated Residuals vs. Fitted plot with zero reference line
+plot(fitted(vc_model), residuals(vc_model),
+     xlab = "Fitted Values (len)",
+     ylab = "Residuals",
+     main = "Residuals vs. Fitted Values (vc_model)",
+     pch = 19, col = "steelblue", cex = 1.2)
+grid(col = "gray80")
+abline(h = 0, col = "red", lty = 2, lwd = 2)
+```
+
+```{r section3-4-tests}
+# C. Shapiro-Wilk Normality Test on residuals
+shapiro.test(res)
+
+# D. Breusch-Pagan Test for Homoscedasticity (base R implementation)
+bp_aux  <- lm(res^2 ~ vc_data$dose)
+bp_stat <- n * summary(bp_aux)$r.squared
+bp_pval <- pchisq(bp_stat, df = 1, lower.tail = FALSE)
+print(paste("Breusch-Pagan BP statistic :", round(bp_stat, 4)))
+print(paste("Breusch-Pagan p-value      :", round(bp_pval, 4)))
+
+# E. Outliers and Influential Observations Diagnostics
+diag_df <- data.frame(
+  Obs_ID     = as.numeric(rownames(vc_data)),
+  VC_Index   = 1:n,
+  Dose       = vc_data$dose,
+  Len        = vc_data$len,
+  Fitted     = round(fitted(vc_model), 2),
+  Std_Resid  = round(rstandard(vc_model), 3),
+  Stud_Resid = round(rstudent(vc_model), 3),
+  Leverage   = round(hatvalues(vc_model), 3),
+  Cooks_D    = round(cooks.distance(vc_model), 3)
+)
+
+# Thresholds: |Std_Resid| > 2, Leverage > 2p/n = 4/30 (0.133), Cook's D > 4/n (0.133)
+flagged <- subset(diag_df, abs(Std_Resid) > 2 | Leverage > (4 / n) | Cooks_D > (4 / n))
+print(flagged, row.names = FALSE)
+```
+
+> **Interpretation (Section 3.4):**
+>
+> - **A. Linearity:** In both the scatterplot and the **Residuals vs. Fitted** plot, residuals at each of the three fitted dosage groups ($9.15$, $15.01$, and $26.73$) scatter reasonably around the horizontal zero line without severe curvature. Although group means show a slightly steeper jump from $1.0$ to $2.0\text{ mg/day}$ than from $0.5$ to $1.0\text{ mg/day}$, the linear trend accounts for $80.82\%$ of total variance across the three tested levels, so **linearity is reasonably satisfied**.
+> - **B. Independence of Errors:** Based on the experimental design (`?ToothGrowth`), each of the $30$ observations represents a **distinct, individual guinea pig** randomly assigned to one dosage level of ascorbic acid, with no repeated measurements taken on the same animal over time. Thus, the errors can reasonably be considered **independent**. Independence is evaluated primarily through **study design and experimental structure** rather than a normality test because tests such as Shapiro-Wilk only evaluate the marginal distribution of residuals—they cannot detect serial autocorrelation, clustering, or within-subject dependency across observations.
+> - **C. Normality of Residuals:** On the **Normal Q–Q** plot, the standardized residuals align closely with the diagonal reference line with only minor tail deviations. The Shapiro-Wilk test yields **$W = 0.9837$** (`0.98369`) with **$p = 0.9128$**. Because $p = 0.9128 > 0.05$, we fail to reject the null hypothesis of normality, confirming that **normality of residuals is satisfied**.
+> - **D. Homoscedasticity:** In the **Residuals vs. Fitted** and **Scale-Location** plots, the vertical spread of residuals across the three fitted values appears slightly wider at the highest dosage ($2.0\text{ mg/day}$) than at $0.5$ or $1.0\text{ mg/day}$, but shows no dramatic funneling. The Breusch-Pagan test yields **$\text{BP} = 3.1956$** ($\text{df} = 1$) with **$p = 0.0738$**. Because $p = 0.0738 > 0.05$, we fail to reject the null hypothesis of constant error variance, indicating that **homoscedasticity is satisfied**.
+> - **E. Outliers & Influential Observations:** Using standard diagnostic thresholds ($\vert{}\text{Std\_Resid}\vert{} > 2$, $\text{Leverage} > 2p/n = 4/30 = 0.133$, or $\text{Cook's } D > 4/n = 0.133$), **no observation exceeds the leverage threshold** (maximum leverage is $0.093$ at $\text{dose} = 2.0\text{ mg/day}$ because all $10$ subjects at that level share the same $x$-value). Four observations cross the heuristic residual or Cook's $D$ screening flags—**Observation 15** ($\text{dose} = 1.0\text{ mg/day}$, $\text{len} = 22.5$, $\text{Std\_Resid} = 2.070$, $\text{Stud\_Resid} = 2.209$, $\text{Cook's } D = 0.079$), **Observation 22** ($\text{dose} = 2.0\text{ mg/day}$, $\text{len} = 18.5$, $\text{Std\_Resid} = -2.344$, $\text{Stud\_Resid} = -2.568$, $\text{Cook's } D = 0.281$), **Observation 23** ($\text{dose} = 2.0\text{ mg/day}$, $\text{len} = 33.9$, $\text{Std\_Resid} = 2.044$, $\text{Stud\_Resid} = 2.176$, $\text{Cook's } D = 0.214$), and **Observation 26** ($\text{dose} = 2.0\text{ mg/day}$, $\text{len} = 32.5$, $\text{Std\_Resid} = 1.645$, $\text{Cook's } D = 0.139$)—all of which remain well below the critical Cook's $D > 1.0$ threshold. **Decision:** **All $30$ observations are retained.** Observations should not be removed merely for crossing heuristic thresholds; these values reflect legitimate biological variability in individual guinea pig growth responses rather than recording errors, and removing them would artificially reduce sample size ($n = 10$ per dose) and underestimate natural biological variance.
+
+------------------------------------------------------------------------
+
+### Section 3.5: Prediction & Interpretation
+
+- **Goal:** Use the fitted regression model to predict tooth-growth measurement for an intermediate vitamin C dosage within the observed range (`dose = 1.5` mg/day, between $0.5$ and $2.0\text{ mg/day}$) and generate and interpret a 95% prediction interval.
+
+```{r section3-5}
+# Intermediate dosage within observed range (0.5 to 2.0 mg/day)
+new_dose <- data.frame(dose = 1.5)
+
+# 95% Prediction Interval for an INDIVIDUAL guinea pig's tooth growth
+pi_indiv <- predict(vc_model, newdata = new_dose, interval = "prediction", level = 0.95)
+print("95% Prediction Interval (Individual Guinea Pig Tooth Growth):")
+print(round(pi_indiv, 3))
+
+# 95% Confidence Interval for MEAN tooth growth (for comparison)
+ci_mean <- predict(vc_model, newdata = new_dose, interval = "confidence", level = 0.95)
+print("95% Confidence Interval (Mean Response):")
+print(round(ci_mean, 3))
+```
+
+> **Interpretation (Section 3.5):**
+>
+> - **Predicted Value & 95% Prediction Interval at $\text{dose} = 1.5\text{ mg/day}$:** Using the fitted model $\widehat{\text{len}} = 3.2950 + 11.7157(1.5)$, a guinea pig receiving **$1.5\text{ mg/day}$** of ascorbic acid (`VC`) is predicted to have a tooth-growth measurement of **$\hat{y} = 20.869$**. The 95% **prediction interval** for an individual guinea pig is **$[13.161, 28.576]$** (width $= 15.415$).
+> - **Biological Growth Context & Interpolation Note:** Because $1.5\text{ mg/day}$ was not directly tested in the experiment (which used $0.5$, $1.0$, and $2.0\text{ mg/day}$), this estimate represents an **interpolation** within the observed experimental range. Biologically, if a single new guinea pig is administered $1.5\text{ mg/day}$ of ascorbic acid under the same experimental conditions, we are 95% confident that its individual tooth-growth measurement will fall between **$13.161$ and $28.576$**. As expected, this prediction interval is substantially wider than the 95% confidence interval for the mean response ($[19.306, 22.431]$, width $= 3.125$) because predicting an individual animal incorporates both uncertainty in estimating the population regression line and natural animal-to-animal biological variation:
+>   $$\text{SE}(\hat{y}_{\text{pred}}) = s_e \sqrt{1 + \frac{1}{n} + \frac{(x^* - \bar{x})^2}{\sum (x_i - \bar{x})^2}} > \text{SE}(\hat{\mu}_{y\vert{}x^*}) = s_e \sqrt{\frac{1}{n} + \frac{(x^* - \bar{x})^2}{\sum (x_i - \bar{x})^2}}$$
+
+------------------------------------------------------------------------
+
+### Section 3.6: Conclusion & Discussion
+
+> **Discussion (Section 3.6):**
+>
+> 1. **Does vitamin C dosage significantly predict tooth-growth measurement among guinea pigs receiving ascorbic acid?** Yes. Vitamin C dosage (`dose`) is a highly statistically significant predictor of tooth-growth measurement (`len`) in guinea pigs receiving ascorbic acid ($t = 10.86$, $\text{df} = 28$, $p = 1.51 \times 10^{-11}$), with each additional $1.0\text{ mg/day}$ increasing expected tooth growth by $11.7157$ units on average.
+> 2. **How much of the variation in tooth-growth measurement is explained by the regression model?** The simple linear regression model accounts for **$80.82\%$** ($R^2 = 0.8082$, $\text{Adjusted } R^2 = 0.8013$) of the total variation in tooth-growth measurement, leaving $19.18\%$ unexplained due to individual biological differences among guinea pigs.
+> 3. **Were the assumptions of simple linear regression reasonably satisfied?** Yes. All core assumptions were reasonably satisfied: the relationship across the three dosages was approximately linear, each observation came from an independent guinea pig, residuals followed a normal distribution (Shapiro-Wilk $W = 0.9837$, $p = 0.9128$), error variance was constant across fitted values (Breusch-Pagan $\text{BP} = 3.1956$, $p = 0.0738$), and no extreme outliers or high-leverage anomalies required exclusion.
+> 4. **What are the limitations of the model, particularly considering that only three dosage levels were examined?** First, evaluating only three discrete dosage levels ($0.5$, $1.0$, and $2.0\text{ mg/day}$) limits our ability to detect subtle non-linear dose–response features—such as threshold effects or physiological saturation (diminishing returns) at higher doses—that a continuous multi-dose design would reveal. Second, the model applies strictly to the ascorbic acid (`VC`) delivery method and cannot be generalized directly to orange juice (`OJ`) without modeling delivery method and potential interaction effects. Third, predictions are valid only within the tested range ($0.5$ to $2.0\text{ mg/day}$), as extrapolating beyond $2.0\text{ mg/day}$ ignores biological ceiling effects on odontoblast growth.
+> 5. **How can the findings be interpreted in the context of biological growth and experimental biostatistics?** Biologically, vitamin C (ascorbic acid) is essential for collagen synthesis and dentin matrix formation by odontoblasts in guinea pig teeth; the strong positive dose–response confirms that higher dietary ascorbic acid accelerates dental tissue growth within physiological limits. From an experimental biostatistics perspective, this analysis illustrates how controlled randomized dosing experiments paired with simple linear regression and assumption diagnostics enable researchers to quantify dose–response relationships and estimate intermediate treatment outcomes reliably.
+>
+> **Conclusion:**  
+> Simple linear regression demonstrates a strong, statistically significant positive linear relationship between ascorbic acid (`VC`) dosage and tooth-growth measurement in guinea pigs ($\widehat{\text{len}} = 3.2950 + 11.7157 \times \text{dose}$, $t = 10.86$, $p = 1.51 \times 10^{-11}$), explaining $80.82\%$ of the total variability in tooth growth. Because $p < 0.05$ and all regression assumptions (linearity, independence, normality, homoscedasticity, and absence of undue influence) are reasonably satisfied, the null hypothesis ($H_0: \beta_1 = 0$) is rejected, confirming that vitamin C dosage significantly promotes dental growth across the tested $0.5$ to $2.0\text{ mg/day}$ range.
+
+------------------------------------------------------------------------
+
+## References
+
+1. Datanovia. Simple Linear Regression in R: Model Construction and Interpretation. Available at: https://www.datanovia.com/learn/biostatistics/regression/simple-linear-regression-in-r
+2. Datanovia. Linear Regression Assumptions and Diagnostics in R. Available at: https://www.datanovia.com/learn/biostatistics/regression/linear-regression-assumptions-and-diagnostics-in-r
+3. R Documentation. The Effect of Vitamin C on Tooth Growth in Guinea Pigs (`ToothGrowth`). Available at: https://stat.ethz.ch/R-manual/R-devel/library/datasets/html/ToothGrowth.html
